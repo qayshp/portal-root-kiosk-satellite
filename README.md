@@ -1343,6 +1343,142 @@ Each successful run verifies the requested state on two distinct boots. Read
 the final `PROVISION_OK` line and keep the attempt directory when diagnosing a
 failure.
 
+### Wireless ADB works on one computer, but another computer says `unauthorized`
+
+If you have enabled persistent wireless ADB, you may find that your original computer can still connect to the Portal after a reboot, but a new computer cannot.
+
+You might see either of these messages:
+
+```text
+failed to authenticate to 192.168.1.100:5555
+```
+
+```text
+192.168.1.100:5555    unauthorized
+```
+
+The usual **Allow USB debugging?** prompt may never appear, or it may disappear almost immediately.
+
+This can happen even when both computers are working correctly.
+
+#### What you need
+
+- A computer that is already authorized to connect to the Portal.
+- The new computer you want to authorize.
+- The Portal's IP address.
+- ADB installed on both computers.
+
+You do not need to connect a USB cable or reboot the Portal for this workaround.
+
+The examples below use `192.168.1.100` as the Portal's IP address. Replace it with your Portal's actual IP address throughout.
+
+#### Step 1 — On the original computer
+
+First, confirm that you can connect to the Portal.
+
+```bash
+adb connect 192.168.1.100:5555
+adb -s 192.168.1.100:5555 get-state
+```
+
+The second command should return:
+
+```text
+device
+```
+
+If it returns `unauthorized`, try another computer that you previously authorized. This workaround requires an existing authorized connection.
+
+#### Step 2 — Reactivate wireless ADB
+
+Still on the original computer, run:
+
+```bash
+adb -s 192.168.1.100:5555 tcpip 5555
+```
+
+You should see:
+
+```text
+restarting in TCP mode port: 5555
+```
+
+This restarts the Portal's debugging service. It does not reboot the Portal or erase its settings. Existing ADB connections will be temporarily interrupted.
+
+Wait a few seconds, then reconnect the original computer.
+
+```bash
+adb disconnect 192.168.1.100:5555
+adb connect 192.168.1.100:5555
+adb -s 192.168.1.100:5555 get-state
+```
+
+Confirm that the last command returns `device` before continuing.
+
+#### Step 3 — Connect from the new computer
+
+Switch to the new computer and run:
+
+```bash
+adb disconnect 192.168.1.100:5555
+adb connect 192.168.1.100:5555
+```
+
+If the first command says there was no existing connection, you can ignore that message.
+
+You may initially see `failed to authenticate`. Leave the connection open and check the Portal's screen.
+
+#### Step 4 — Approve the new computer on the Portal
+
+The **Allow USB debugging?** prompt should now remain visible.
+
+Despite the wording, this prompt also applies to wireless ADB connections.
+
+Confirm that the request is from your computer. If it is a computer you trust and want to use again, select **Always allow from this computer**, then select **Allow** or **OK**.
+
+#### Step 5 — Verify the connection
+
+On the new computer, run:
+
+```bash
+adb devices
+```
+
+The Portal should now appear as:
+
+```text
+192.168.1.100:5555    device
+```
+
+Both computers can remain connected at the same time.
+
+You can also disconnect and reconnect the new computer to confirm that the Portal remembers it.
+
+```bash
+adb disconnect 192.168.1.100:5555
+adb connect 192.168.1.100:5555
+```
+
+#### Do I need to repeat this after every reboot?
+
+Normally, no. The Portal should remember computers for which you selected **Always allow from this computer**.
+
+You may need to repeat the workaround when authorizing another new computer after the Portal has rebooted.
+
+#### What if I no longer have access to an authorized computer?
+
+This workaround requires an authorized ADB connection. If you no longer have one, you may need to connect the Portal to your new computer using a USB data cable and follow the original USB debugging setup instructions.
+
+#### Why does this happen?
+
+After a reboot, the Portal can continue accepting wireless ADB connections while Android's authorization screen behaves as though debugging is taking place over USB.
+
+Because no USB cable is connected, Android may immediately close the authorization prompt.
+
+Reactivating wireless ADB using `adb tcpip 5555` restores the normal authorization behavior.
+
+This workaround was verified on a Portal Go running Android 10.
+
 </details>
 
 ## Support the project
